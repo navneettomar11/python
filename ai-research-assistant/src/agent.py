@@ -1,19 +1,25 @@
 """ReAct research agent built with LangGraph."""
 
-from typing import TypedDict, Annotated
-from langchain_openai import ChatOpenAI
+from typing import Annotated, TypedDict
+
 from langchain_core.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, START, END
+from langchain_openai import ChatOpenAI
+from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+
 from .config import DEFAULT_MODEL_NAME, DEFAULT_TEMPERATURE, MAX_ITERATIONS
 from .tools import ALL_TOOLS
 
+
 class AgentState(TypedDict):
     """Shared state across all nodes."""
+
     messages: Annotated[list, add_messages]
     final_report: str
     iteration_count: int
+
 
 SYSTEM_PROMPT = """You are an expert research assistant.
 
@@ -30,20 +36,27 @@ Guidelines:
 - End with a "## Sources" section listing all URLs used
 """
 
+
 class ResearchAgent:
     """A ReAct research agent that uses LangGraph to perform research tasks."""
 
-    def __init__(self, model_name: str = DEFAULT_MODEL_NAME, temperature: float = DEFAULT_TEMPERATURE):
-        self.llm = ChatOpenAI(model_name=model_name, temperature=temperature).bind_tools(ALL_TOOLS)
+    def __init__(
+        self,
+        model_name: str = DEFAULT_MODEL_NAME,
+        temperature: float = DEFAULT_TEMPERATURE,
+    ):
+        self.llm = ChatOpenAI(model=model_name, temperature=temperature).bind_tools(
+            ALL_TOOLS
+        )
         self.graph = self._build_graph()
         # Initialize LangGraph and other components here
 
-    def _build_graph(self) -> StateGraph:
+    def _build_graph(self) -> CompiledStateGraph:
         """Builds the state graph for the research agent."""
         graph = StateGraph(AgentState)
 
         # Define nodes and transitions here
-        graph.add_node("agent",self._agent_node)
+        graph.add_node("agent", self._agent_node)
         graph.add_node("tools", ToolNode(ALL_TOOLS))
 
         # Define edges and conditions for transitions between nodes
@@ -53,13 +66,13 @@ class ResearchAgent:
 
         return graph.compile()
 
-    def _agent_node(self, state: AgentState) -> None:
+    def _agent_node(self, state: AgentState) -> dict:
         """Defines the behavior of the agent at each node in the graph."""
         # Implement the logic for each node based on the current state
         messages = [SystemMessage(content=SYSTEM_PROMPT)] + state["messages"]
         response = self.llm.invoke(messages)
         return {
-             "messages": [response],
+            "messages": [response],
             "iteration_count": state.get("iteration_count", 0) + 1,
         }
 
@@ -74,5 +87,3 @@ class ResearchAgent:
         result = self.graph.invoke(initial_state, config=config)
         result["final_report"] = result["messages"][-1].content
         return result
-
-    

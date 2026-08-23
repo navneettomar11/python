@@ -11,7 +11,9 @@ from src.agent import ResearchAgent
 
 
 def main():
-    parser = argparse.ArgumentParser(description=" AI Research Assistant — research any topic using AI")
+    parser = argparse.ArgumentParser(
+        description=" AI Research Assistant — research any topic using AI"
+    )
     parser.add_argument("question", nargs="?", help="Your research question")
     parser.add_argument("--output", "-o", help="Save report to file")
     parser.add_argument("--verbose", "-v", action="store_true", help="Show agent steps")
@@ -25,7 +27,7 @@ def main():
     if not question:
         print("❌ Please provide a question.")
         sys.exit(1)
-        
+
     print(f"\n🤖 Researching: {question}\n")
     print("=" * 70)
     agent = ResearchAgent()

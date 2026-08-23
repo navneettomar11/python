@@ -1,11 +1,12 @@
 """Custom tools used by the research agent."""
+
 from bs4 import BeautifulSoup
 from langchain.tools import tool
 from langchain_community.tools import DuckDuckGoSearchResults
 
-
 # Built-in web search (list output includes real URLs the agent can scrape/cite)
 search = DuckDuckGoSearchResults(output_format="list")
+
 
 @tool
 def search_website(url: str) -> str:
