@@ -8,6 +8,7 @@ An autonomous AI agent that researches any topic on the web, reads sources, and 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Status](https://img.shields.io/badge/status-active-success.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+[![CI Status](https://github.com/YOUR_USERNAME/ai-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/navneettomar11/ai-research-assistant/actions/workflows/ci.yml)
 
 ---
 
