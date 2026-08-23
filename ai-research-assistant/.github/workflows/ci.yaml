@@ -1,40 +1,175 @@
-
----
-
-## 🔟 `.github/workflows/ci.yml` — Show off CI/CD
-
-```yaml
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
   pull_request:
-    branches: [main]
+    branches: [develop]
+  workflow_dispatch: manual        # 👈 Manual trigger button
 
 jobs:
+  # ─────────────────────────────────────
+  # Job 1: Lint
+  # ─────────────────────────────────────
+  lint:
+    name: Lint & Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install linters
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 black isort ruff
+
+      - name: Check formatting with Black
+        run: black --check --diff src/ main.py tests/
+
+      - name: Check import order with isort
+        run: isort --check-only --diff src/ main.py tests/
+
+      - name: Lint with Ruff
+        run: |
+          ruff check src/ main.py tests/ --output-format=github
+
+  # ─────────────────────────────────────
+  # Job 2: Test
+  # ─────────────────────────────────────
   test:
+    name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
 
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest
-      - name: Lint with flake8
-        run: |
-          pip install flake8
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-      - name: Run tests
+          pip install pytest pytest-cov
+
+      - name: Run tests with coverage
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: pytest tests/ -v
+        run: |
+          pytest tests/ -v \
+            --cov=src \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            --cov-fail-under=50
+
+      - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.11'
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_if_no_coverage: false
+
+  # ─────────────────────────────────────
+  # Job 3: Import smoke test (no API key needed)
+  # ─────────────────────────────────────
+  smoke:
+    name: Smoke Test (imports only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          # Skip network-heavy deps if you want faster CI
+
+      - name: Verify imports work
+        run: |
+          python -c "from src.agent import ResearchAgent; print('✅ Agent importable')"
+          python -c "from src.skills import ALL_SKILLS; print(f'✅ {len(ALL_SKILLS)} skills loaded')"
+          python -c "from src.tools import ALL_TOOLS; print(f'✅ {len(ALL_TOOLS)} tools loaded')"
+
+  # ─────────────────────────────────────
+  # Job 4: Security scan
+  # ─────────────────────────────────────
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Bandit security linter
+        run: |
+          pip install bandit
+          bandit -r src/ -ll
+
+      - name: Check for secrets in code
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ─────────────────────────────────────
+  # Job 5: Build & verify
+  # ─────────────────────────────────────
+  build:
+    name: Build Package
+    runs-on: ubuntu-latest
+    needs: [lint, test, smoke]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install build tools
+        run: |
+          pip install build hatch
+
+      - name: Build wheel & sdist
+        run: python -m build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # ─────────────────────────────────────
+  # Final status
+  # ─────────────────────────────────────
+  ci-success:
+    name: CI Status
+    runs-on: ubuntu-latest
+    needs: [lint, test, smoke, security, build]
+    if: success()
+    steps:
+      - run: echo "✅ All CI checks passed!"
