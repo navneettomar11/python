@@ -15,6 +15,7 @@ An autonomous AI agent that researches any topic on the web, reads sources, and 
 
 - 🌐 **Web search** powered by DuckDuckGo
 - 📄 **Web scraping** to read full articles
+- 💰 **Crypto price lookup** via the CoinGecko API
 - 🤖 **Autonomous reasoning** — decides when to search, read, and write
 - 📝 **Cited reports** with source URLs
 - 🔄 **Looping agent** built with LangGraph state machine
@@ -33,8 +34,8 @@ An autonomous AI agent that researches any topic on the web, reads sources, and 
     │ (LLM)   │         │ - search     │
     └────┬────┘         │ - scrape     │
          │              │ - word_count │
-         ↓              └──────────────┘
-    ┌─────────┐
+         ↓              │ - crypto     │
+    ┌─────────┐         └──────────────┘
     │  Report │
     └─────────┘
 

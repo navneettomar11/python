@@ -34,7 +34,7 @@ class ResearchAgent:
     """A ReAct research agent that uses LangGraph to perform research tasks."""
 
     def __init__(self, model_name: str = DEFAULT_MODEL_NAME, temperature: float = DEFAULT_TEMPERATURE):
-        self.llm = ChatOpenAI(model_name=model_name, temperature=temperature)
+        self.llm = ChatOpenAI(model_name=model_name, temperature=temperature).bind_tools(ALL_TOOLS)
         self.graph = self._build_graph()
         # Initialize LangGraph and other components here
 
